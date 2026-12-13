@@ -38,17 +38,17 @@ jobs:
     needs: tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           # We need to push w/ this token later
           token: ${{ secrets.GH_PAT }}
           fetch-depth: 0
           fetch-tags: true
       - name: Setup Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version-file: "go.mod"
-      - uses: jdx/mise-action@v2
+      - uses: jdx/mise-action@v5
         with:
           experimental: true
         env:
