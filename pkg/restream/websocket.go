@@ -11,7 +11,7 @@ import (
 
 	"github.com/boatkit-io/restream/pkg/smartmutex"
 	"github.com/boatkit-io/tugboat/pkg/subscribableevent"
-	"github.com/mitchellh/mapstructure"
+	"github.com/go-viper/mapstructure/v2"
 	"github.com/samber/lo"
 	"github.com/sirupsen/logrus"
 	"github.com/zishang520/socket.io/servers/socket/v3"

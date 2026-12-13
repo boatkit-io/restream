@@ -49,8 +49,8 @@ export class BoardStoreState {
     }
 
     public static readonly fieldInfo: readonly FieldInfo[] = [
-        {name: "Board", fieldIdx: 0, fieldID: 1, varInfo: new VarInfoArray(false, new VarInfoArray(false, new VarInfoPrimitive(SerializationType.String)))},
-        {name: "XTurn", fieldIdx: 1, fieldID: 2, varInfo: new VarInfoPrimitive(SerializationType.Bool)},
+        {fieldID: 1, varInfo: new VarInfoArray(false, new VarInfoArray(false, new VarInfoPrimitive(SerializationType.String)))},
+        {fieldID: 2, varInfo: new VarInfoPrimitive(SerializationType.Bool)},
     ];
 
     static readonly #fieldMap: ReadonlyMap<number, FieldInfo> = new Map<number, FieldInfo>([
@@ -58,6 +58,10 @@ export class BoardStoreState {
         [2, this.fieldInfo[1]],
     ]);
 }
+
+export const BoardStoreStateFieldIDBoard = 1;
+
+export const BoardStoreStateFieldIDXTurn = 2;
 
 export class BoardStoreStatePartial {
     public board!: PartialArray<string[]|undefined>|undefined;
@@ -97,8 +101,8 @@ export class BoardStoreStatePartial {
     }
 
     public static readonly fieldInfo: readonly FieldInfo[] = [
-        {name: "Board", fieldIdx: 0, fieldID: 1, varInfo: new VarInfoPointer(false, new VarInfoStruct("PartialArray", "restream", PartialArray, undefined, [new VarInfoArray(false, new VarInfoPrimitive(SerializationType.String))]))},
-        {name: "XTurn", fieldIdx: 1, fieldID: 2, varInfo: new VarInfoPointer(false, new VarInfoPrimitive(SerializationType.Bool))},
+        {fieldID: 1, varInfo: new VarInfoPointer(false, new VarInfoStruct(PartialArray, [new VarInfoArray(false, new VarInfoPrimitive(SerializationType.String))]))},
+        {fieldID: 2, varInfo: new VarInfoPointer(false, new VarInfoPrimitive(SerializationType.Bool))},
     ];
 
     static readonly #fieldMap: ReadonlyMap<number, FieldInfo> = new Map<number, FieldInfo>([
@@ -108,9 +112,14 @@ export class BoardStoreStatePartial {
 
     applyTo(por: BoardStoreState): (string | number)[][] {
         const ret: (string | number)[][] = [];
-        if (this.board !== undefined) { if (!Array.isArray(por.board)) { por.board = Array.from(por.board ?? []); } const fs = this.board.applyTo(por.board!); for (const f of fs) { ret.push(["board",...f]); }}
-        if (this.xTurn !== undefined) { por.xTurn = this.xTurn; ret.push(["xTurn"]); }
+        if (this.board !== undefined) { if (!Array.isArray(por.board)) { por.board = Array.from(por.board ?? []); } const fs = this.board.applyTo(por.board!); for (const f of fs) { ret.push([1,...f]); }}
+        if (this.xTurn !== undefined) { por.xTurn = this.xTurn; ret.push([2]); }
         return reduceFieldPaths(ret);
+    }
+
+    applyOnTop(por: BoardStoreState|undefined): [BoardStoreState, (string | number)[][]] {
+        const target = por ?? BoardStoreState.fromValues();
+        return [target, this.applyTo(target)];
     }
 }
 
@@ -130,8 +139,8 @@ export class PlaceTokenRequest extends RPCStruct<PlaceTokenResponse,void> {
     }
 
     public static readonly fieldInfo: readonly FieldInfo[] = [
-        {name: "X", fieldIdx: 0, varInfo: new VarInfoPrimitive(SerializationType.Int64, "int")},
-        {name: "Y", fieldIdx: 1, varInfo: new VarInfoPrimitive(SerializationType.Int64, "int")},
+        {varInfo: new VarInfoPrimitive(SerializationType.Int64)},
+        {varInfo: new VarInfoPrimitive(SerializationType.Int64)},
     ];
     public static deserialized(r: BinaryReader, _: VarInfoStruct | undefined) {
         const o = new PlaceTokenRequest();
@@ -170,7 +179,7 @@ export class PlaceTokenResponse {
     }
 
     public static readonly fieldInfo: readonly FieldInfo[] = [
-        {name: "Error", fieldIdx: 0, varInfo: new VarInfoPointer(false, new VarInfoPrimitive(SerializationType.String))},
+        {varInfo: new VarInfoPointer(false, new VarInfoPrimitive(SerializationType.String))},
     ];
 }
 
@@ -189,7 +198,7 @@ export class ServerTimeEvent extends EventStruct {
     }
 
     public static readonly fieldInfo: readonly FieldInfo[] = [
-        {name: "CurrentTime", fieldIdx: 0, varInfo: new VarInfoPrimitive(SerializationType.Time)},
+        {varInfo: new VarInfoPrimitive(SerializationType.Time)},
     ];
     public static deserialized(r: BinaryReader, _: VarInfoStruct | undefined) {
         const o = new ServerTimeEvent();

@@ -468,7 +468,10 @@ func TestServerDispatchesAuthenticatedRelayRPC(t *testing.T) {
 
 	clientConn.Close() //nolint:errcheck // End the read loop.
 	select {
-	case <-errCh:
+	case err := <-errCh:
+		if !gws.IsCloseError(err, gws.CloseAbnormalClosure) {
+			t.Fatalf("relay read loop returned %v after the peer closed", err)
+		}
 	case <-time.After(time.Second):
 		t.Fatal("relay read loop did not stop")
 	}
@@ -673,7 +676,10 @@ func TestServerAcceptConnSendsCloudSourceFullState(t *testing.T) {
 
 	clientConn.Close() //nolint:errcheck
 	select {
-	case <-serverDone:
+	case err := <-serverDone:
+		if !gws.IsCloseError(err, gws.CloseAbnormalClosure) {
+			t.Fatalf("AcceptConn returned %v after the peer closed", err)
+		}
 	case <-time.After(time.Second):
 		t.Fatal("AcceptConn did not return after client close")
 	}

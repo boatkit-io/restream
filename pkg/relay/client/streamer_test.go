@@ -195,7 +195,10 @@ func TestCallRelayRPCRoundTrip(t *testing.T) {
 
 	serverConn.Close() //nolint:errcheck // End the client read loop.
 	select {
-	case <-errCh:
+	case err := <-errCh:
+		if !gws.IsCloseError(err, gws.CloseAbnormalClosure) {
+			t.Fatalf("streamer returned %v after the peer closed", err)
+		}
 	case <-time.After(time.Second):
 		t.Fatal("streamer did not stop")
 	}

@@ -8,6 +8,11 @@ import (
 	"github.com/boatkit-io/restream/pkg/restream"
 )
 
+const (
+	BoardStoreStateFieldIDBoard byte = 1
+	BoardStoreStateFieldIDXTurn byte = 2
+)
+
 // BoardStoreStateFieldInfo is the static field info for the BoardStoreState struct
 var BoardStoreStateFieldInfo = []restream.FieldInfo{
 	{Name: "Board", FieldIdx: 0, FieldID: 1, VarInfo: &restream.VarInfoArray{NotNil: false, ElemType: &restream.VarInfoArray{NotNil: false, ElemType: &restream.VarInfoPrimitive{DataType: restream.SerializationTypeString}}}},
@@ -98,8 +103,43 @@ func (s *BoardStoreStatePartial) MergeOntoPartial(por any) {
 	}
 }
 
-// ApplyTo applies this partial to the full version of the struct
+// PruneAgainst removes operations that would not change the target struct and reports whether any remain
+func (s *BoardStoreStatePartial) PruneAgainst(por any) bool {
+	if s == nil {
+		return false
+	}
+	po, ok := por.(*BoardStoreState)
+	if !ok {
+		pop := por.(**BoardStoreState)
+		if *pop == nil {
+			po = &BoardStoreState{}
+		} else {
+			po = *pop
+		}
+	}
+	hasData := false
+	if s.Board != nil {
+		if restream.PrunePartialAgainst(s.Board, &po.Board) {
+			hasData = true
+		} else {
+			s.Board = nil
+		}
+	}
+	if s.XTurn != nil {
+		if po.XTurn == *s.XTurn {
+			s.XTurn = nil
+		} else {
+			hasData = true
+		}
+	}
+	return hasData
+}
+
+// ApplyTo prunes and applies this partial to the full version of the struct
 func (s *BoardStoreStatePartial) ApplyTo(por any) [][]any {
+	if !s.PruneAgainst(por) {
+		return [][]any{}
+	}
 	po, ok := por.(*BoardStoreState)
 	if !ok {
 		pop := por.(**BoardStoreState)
@@ -111,13 +151,16 @@ func (s *BoardStoreStatePartial) ApplyTo(por any) [][]any {
 	ret := [][]any{}
 	if s.Board != nil {
 		fs := s.Board.ApplyTo(&po.Board)
+		if len(fs) == 0 {
+			s.Board = nil
+		}
 		for _, f := range fs {
-			ret = append(ret, append(append([]any{}, "Board"), f...))
+			ret = append(ret, append(append([]any{}, BoardStoreStateFieldIDBoard), f...))
 		}
 	}
 	if s.XTurn != nil {
 		po.XTurn = *s.XTurn
-		ret = append(ret, []any{"XTurn"})
+		ret = append(ret, []any{BoardStoreStateFieldIDXTurn})
 	}
 	return ret
 }
@@ -132,7 +175,7 @@ func (s *BoardStoreStatePartial) FilterToFields(fields [][]any) (restream.Partia
 		}
 	}
 	if s.Board != nil {
-		childFields := restream.ChildFieldsForField(fields, "Board")
+		childFields := restream.ChildFieldsForFieldID(fields, BoardStoreStateFieldIDBoard)
 		if len(childFields) > 0 {
 			filtered, ok := restream.FilterPartialToFields(s.Board, childFields)
 			if ok {
@@ -142,7 +185,7 @@ func (s *BoardStoreStatePartial) FilterToFields(fields [][]any) (restream.Partia
 		}
 	}
 	if s.XTurn != nil {
-		childFields := restream.ChildFieldsForField(fields, "XTurn")
+		childFields := restream.ChildFieldsForFieldID(fields, BoardStoreStateFieldIDXTurn)
 		if len(childFields) > 0 {
 			ret.XTurn = s.XTurn
 			included = true
@@ -155,11 +198,11 @@ func (s *BoardStoreStatePartial) FilterToFields(fields [][]any) (restream.Partia
 func (s *BoardStoreState) PartialForFields(fields [][]any) (restream.Partial, bool) {
 	ret := &BoardStoreStatePartial{}
 	included := false
-	if partial, ok := s.partialForFieldsBoard(restream.ChildFieldsForField(fields, "Board")); ok {
+	if partial, ok := s.partialForFieldsBoard(restream.ChildFieldsForFieldID(fields, BoardStoreStateFieldIDBoard)); ok {
 		ret.Board = partial
 		included = true
 	}
-	if partial, ok := s.partialForFieldsXTurn(restream.ChildFieldsForField(fields, "XTurn")); ok {
+	if partial, ok := s.partialForFieldsXTurn(restream.ChildFieldsForFieldID(fields, BoardStoreStateFieldIDXTurn)); ok {
 		ret.XTurn = partial
 		included = true
 	}
@@ -216,6 +259,11 @@ func (s *BoardStoreState) partialForFieldsXTurn(fields [][]any) (*bool, bool) {
 	}
 	return nil, false
 }
+
+const (
+	BoardStoreStatePartialFieldIDBoard byte = 1
+	BoardStoreStatePartialFieldIDXTurn byte = 2
+)
 
 // BoardStoreStatePartialFieldInfo is the static field info for the BoardStoreStatePartial struct
 var BoardStoreStatePartialFieldInfo = []restream.FieldInfo{
