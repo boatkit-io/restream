@@ -1,1 +1,2 @@
-{}
+minimumReleaseAgeExclude:
+  - "@boatkit-io/resub"
