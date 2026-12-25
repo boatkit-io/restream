@@ -246,33 +246,49 @@ func NewStoreDataWithOptions[S any, SP StoreDataPtrType[S], P Partial](
 	return d
 }
 
+// subscriptionSnapshot keeps the baseline sent to a new subscriber between
+// output batches. Otherwise a removal followed by a restore can be pruned as a
+// no-op even though the subscriber saw the missing value in its baseline.
+func (d *StoreData[S, SP, PS]) subscriptionSnapshot(operation string, fallback func(SP)) (SP, bool) {
+	if d.outputMaxBufferDuration > 0 {
+		// Order the snapshot with both state mutation and output enqueue. The
+		// output worker can keep running while the state is cloned.
+		d.applyOrderMutex.Lock()
+		defer d.applyOrderMutex.Unlock()
+		d.outputQueueMutex.Lock()
+		d.outputSubscriptionGeneration++
+		d.outputQueueMutex.Unlock()
+	}
+
+	var snapshot SP
+	var cloned bool
+	d.readState(operation, func(state SP) {
+		var detached *S
+		detached, cloned = cloneState[S, SP](state)
+		if cloned {
+			snapshot = SP(detached)
+		} else {
+			fallback(state)
+		}
+	})
+	return snapshot, cloned
+}
+
 // GetFullStateSnapshot returns a full state snapshot from a StoreData.
 // Generated states are cloned under a read lock so callers can serialize after the lock is released.
 func (d *StoreData[S, SP, PS]) GetFullStateSnapshot() (Serializable, error) {
-	var ret Serializable
-	var retError error
-	waitStart := time.Now()
-	d.stateMutex.RLock()
-	waitDuration := time.Since(waitStart)
-	holdStart := time.Now()
-	defer func() {
-		holdDuration := time.Since(holdStart)
-		d.stateMutex.RUnlock()
-		d.logLockTiming("GetFullStateSnapshot", "read", waitDuration, holdDuration)
-	}()
-
-	cloned, hasSnapshot := cloneState[S, SP](d.state)
-	if hasSnapshot {
-		return SP(cloned), nil
-	}
-
 	var serialized []byte
-	serialized, retError = serializeState(d.state)
-	if retError != nil {
-		return nil, retError
+	var err error
+	snapshot, cloned := d.subscriptionSnapshot("GetFullStateSnapshot", func(state SP) {
+		serialized, err = serializeState(state)
+	})
+	if cloned {
+		return snapshot, nil
 	}
-	ret = RawSerializable(serialized)
-	return ret, retError
+	if err != nil {
+		return nil, err
+	}
+	return RawSerializable(serialized), nil
 }
 
 // DecodeFullStateSnapshot decodes bytes into a detached typed state without
@@ -304,17 +320,15 @@ func (d *StoreData[S, SP, PS]) GetPartialSnapshotForSubscriptionKey(key string) 
 		return nil, false, nil
 	}
 
-	if snapshot, hasSnapshot := d.cloneStateSnapshot("GetPartialSnapshotForSubscriptionKey"); hasSnapshot {
-		return d.partialForFieldPath(snapshot, fieldPath)
-	}
-
 	var ret Serializable
 	var exists bool
 	var retErr error
-	d.readState("GetPartialSnapshotForSubscriptionKey", func(state SP) {
+	snapshot, cloned := d.subscriptionSnapshot("GetPartialSnapshotForSubscriptionKey", func(state SP) {
 		ret, exists, retErr = d.serializedPartialForFieldPath(state, fieldPath)
 	})
-
+	if cloned {
+		return d.partialForFieldPath(snapshot, fieldPath)
+	}
 	return ret, exists, retErr
 }
 

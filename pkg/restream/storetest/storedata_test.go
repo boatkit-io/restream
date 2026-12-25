@@ -1242,3 +1242,54 @@ func TestStoreRegistryDecode(t *testing.T) {
 
 	assert.Equal(t, "hi3", tstate.BaseField)
 }
+
+func TestStoreDataPreservesUpdatesAcrossSubscriptionSnapshots(t *testing.T) {
+	for _, kind := range []string{"full", "keyed"} {
+		t.Run(kind, func(t *testing.T) {
+			state := TestState{BaseField: "original", MapPtrTest: map[uint8]*TestMapData{}}
+			store := TestStore{}
+			store.Sd = restream.NewStoreDataWithOptions[TestState, *TestState, *TestStatePartial](
+				&store, &state, restream.StoreDataOptions{OutputBufferDuration: 20 * time.Millisecond},
+			)
+			// Hold the worker while a subscriber takes its initial snapshot between
+			// two writes. The writes cancel out only for observers of the old state.
+			started, release := make(chan struct{}), make(chan struct{})
+			var latest string
+			store.Sd.AddCallback(func(_ string, _ [][]any, partial restream.Partial) {
+				if value := partial.(*TestStatePartial).BaseField; value != nil {
+					latest = *value
+					return
+				}
+				close(started)
+				<-release
+			})
+			store.Sd.ApplyPartial(&TestStatePartial{
+				MapPtrTest: restream.NewPartialModMap[uint8, *TestMapData, *TestMapDataPartial]().Set(1, &TestMapData{Number: 1}),
+			})
+			select {
+			case <-started:
+			case <-time.After(time.Second):
+				t.Fatal("output worker did not start")
+			}
+
+			store.Sd.ApplyPartial(&TestStatePartial{BaseField: restream.Ptr("intermediate")})
+			if kind == "full" {
+				snapshot, err := store.Sd.GetFullStateSnapshot()
+				assert.NoError(t, err)
+				assert.Equal(t, "intermediate", snapshot.(*TestState).BaseField)
+			} else {
+				key := restream.SubscriptionKeyFromFieldIDPath([]any{TestStateFieldIDBaseField})
+				snapshot, ok, err := store.Sd.GetPartialSnapshotForSubscriptionKey(key)
+				assert.NoError(t, err)
+				assert.True(t, ok)
+				assert.Equal(t, "intermediate", *snapshot.(*TestStatePartial).BaseField)
+			}
+			store.Sd.ApplyPartial(&TestStatePartial{BaseField: restream.Ptr("original")})
+			close(release)
+			if !store.Sd.WaitForOutputIdle(time.Second) {
+				t.Fatal("output did not drain")
+			}
+			assert.Equal(t, "original", latest, "the new subscriber needs the value restored after its snapshot")
+		})
+	}
+}
